@@ -1,0 +1,126 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>
+:root{--n:#0b1f3a;--c:#14305a;--o:#ff7a00}*{box-sizing:border-box}
+body{margin:0;background:var(--n);color:#fff;font:16px sans-serif;padding:0 12px 84px}
+h1{font-size:20px;border-bottom:3px solid var(--o);padding:8px 0}h3{color:var(--o)}
+button,input,select,textarea{font:inherit;width:100%;padding:12px;margin:4px 0;border-radius:8px;border:1px solid #47679a}
+input,select,textarea{background:#fff;color:var(--n)}button{background:var(--o);color:var(--n);border:0;font-weight:bold}
+button.s{background:var(--c);color:#fff}label{display:block;margin-top:8px}
+.i{background:var(--c);border-left:5px solid var(--o);padding:10px;margin:8px 0;border-radius:6px}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#061428}
+nav button{background:none;color:#fff;font-size:11px;padding:16px 2px;margin:0;border-radius:0}nav .on{color:var(--o);border-top:3px solid var(--o)}
+table{width:100%;border-collapse:collapse;font-size:13px}td,th{border:1px solid #47679a;padding:5px;text-align:left}
+#p{display:none}@media print{body{background:#fff;color:#000;padding:0}main,nav{display:none}#p{display:block}}
+</style></head><body><main id="m"></main><div id="p"></div><nav id="n"></nav><script>
+const T={acc:'Accueil',int:'Intervention',sen:'Sensibilisation',cou:'Couverture médicale',aut:'Autres activités'};
+let db={acts:[],motifs:['Incendie','Accident de la circulation','Secours à personne','Noyade','Inondation','Effondrement'],deps:[]};
+try{db=JSON.parse(localStorage.db)||db}catch(e){}
+let tab='acc',depth=0,res=[],F={dep:'',per:'mois',d:'',d2:''};
+const $=i=>document.getElementById(i),today=()=>new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+const store=()=>{try{localStorage.db=JSON.stringify(db);return true}catch(e){alert('Enregistrement impossible : mémoire pleine');return false}};
+const fr=d=>d.split('-').reverse().join('/');
+const btn=(t,f,c='')=>`<button class="${c}" onclick="${f}">${t}</button>`;
+function show(h,d=1){depth=d;$('m').innerHTML=h;scrollTo(0,0)}
+function back(){if(depth){go(tab);return true}if(tab!='acc'){go('acc');return true}return false}
+function item(a){return `<div class="i" onclick="openA('${a.id}')"><b>${fr(a.date)} ${esc(a.hd)}</b> · ${esc(T[a.type])}<br>${esc(a.motif)} — ${esc(a.lieu)}</div>`}
+const sort=l=>l.sort((a,b)=>(b.date+b.hd).localeCompare(a.date+a.hd));
+function go(t){tab=t;$('n').innerHTML=Object.keys(T).map(k=>btn(T[k],`go('${k}')`,k==t?'on':'')).join('');
+ if(t=='acc'){const l=sort(db.acts.filter(a=>a.date==today()));
+  return show(`<h1>Activités du ${fr(today())}</h1>${l.map(item).join('')||'<p>Aucune activité aujourd’hui.</p>'}<h3>Données</h3>${btn('Sauvegarder','backup()','s')}<label>Restaurer une sauvegarde<input type="file" onchange="restore(this)"></label>`,0)}
+ show(`<h1>${T[t]}</h1>`+btn('Ajouter','form()')+btn('Modifier','list()','s')+btn('Recherche','search(0)','s')+btn('Bilan','search(1)','s'),0)}
+function list(){show('<h1>Choisir l’activité à modifier</h1>'+(sort(db.acts.filter(a=>a.type==tab)).map(item).join('')||'<p>Aucune activité enregistrée.</p>'))}
+function openA(id){const a=db.acts.find(x=>x.id==id);tab=a.type;form(a)}
+function inp(k,l,a,type='text',x=''){return `<label>${l}<input id="${k}" type="${type}" value="${esc(a[k])}" ${x}></label>`}
+function sel(k,l,list,v,key){return `<label>${l}<select id="${k}"><option value="">Choisir</option>${(v&&!list.includes(v)?[...list,v]:list).map(o=>`<option ${o==v?'selected':''}>${esc(o)}</option>`).join('')}</select></label>`+btn('+ Ajouter à la liste',`addOpt('${k}','${key}')`,'s')}
+function addOpt(k,key){const v=(prompt('Nouvelle valeur')||'').trim();if(!v)return;if(!db[key].includes(v)){db[key].push(v);store();$(k).add(new Option(v))}$(k).value=v}
+function form(a){const isNew=!a;a=a||{date:today()};const I=tab=='int';
+ let h=`<h1>${isNew?'Ajouter':'Modifier'} : ${T[tab]}</h1>`+inp('date','Date',a,'date')+(I?inp('ha','Heure d’alerte',a,'time'):'')+inp('hd','Heure de départ',a,'time')
+ +(I?sel('motif','Motif',db.motifs,a.motif,'motifs'):inp('motif','Motif',a))+inp('lieu','Lieu',a)+sel('dep','Département',db.deps,a.dep,'deps');
+ if(I){const n='min="0" inputmode="numeric" oninput="tot()"';h+=inp('req','Requérant',a)+`<label>Faits<textarea id="faits">${esc(a.faits)}</textarea></label><h3>Victimes : <span id="tv">0</span></h3>`
+  +inp('h','Hommes',a,'number',n)+inp('f','Femmes',a,'number',n)+inp('e','Enfants',a,'number',n)+inp('dc','Décès (parmi les victimes)',a,'number',n)+inp('forces','Autres forces',a)
+  +`<label>Intervention importante<select id="imp"><option>Non</option><option ${a.imp=='Oui'?'selected':''}>Oui</option></select></label>`}
+ else h+=`<label>Détails<textarea id="det">${esc(a.det)}</textarea></label>`;
+ h+=inp('hr','Heure de retour',a,'time')+btn('Enregistrer',`saveA('${a.id||''}')`)+(isNew?'':btn('Supprimer',`del('${a.id}')`,'s'));show(h);if(I)tot()}
+const num=k=>Math.max(0,parseInt($(k).value)||0),tot=()=>$('tv').textContent=num('h')+num('f')+num('e');
+function saveA(id){const a={id:id||String(Date.now()),type:tab};
+ document.querySelectorAll('#m input:not([type=file]):not(#pin),#m select,#m textarea').forEach(el=>a[el.id]=el.value.trim());
+ if(!a.date||!a.motif||!a.lieu)return alert('Renseignez la date, le motif et le lieu.');
+ if(tab=='int'){['h','f','e','dc'].forEach(k=>a[k]=num(k));if(a.dc>a.h+a.f+a.e)return alert('Les décès dépassent le nombre de victimes.')}
+ const i=db.acts.findIndex(x=>x.id==a.id);a.par=i<0?me.u:db.acts[i].par;a.modif=i<0?'':me.u;i<0?db.acts.push(a):db.acts[i]=a;if(store()){if(ph)putP(a.id,ph);go(tab)}}
+function del(id){if(confirm('Supprimer définitivement cette activité ?')){db.acts=db.acts.filter(a=>a.id!=id);store();go(tab)}}
+function search(b){F.d=F.d||today();F.d2=F.d2||today();
+ show(`<h1>${b?'Bilan':'Recherche'} : ${T[tab]}</h1>`+`<label>Département<select id="dep"><option value="">Tous</option>${db.deps.map(o=>`<option ${o==F.dep?'selected':''}>${esc(o)}</option>`).join('')}</select></label>
+ <label>Période<select id="per">${['tout','jour','semaine','mois','année','plage'].map(o=>`<option ${o==F.per?'selected':''}>${o}</option>`).join('')}</select></label>`
+ +inp('d','Date de référence (ou début de plage)',F,'date')+inp('d2','Fin (plage seulement)',F,'date')+btn('Valider',`run(${b})`)+'<div id="r"></div>')}
+function range(){const {per,d,d2}=F;if(per=='jour')return[d,d];if(per=='mois')return[d.slice(0,7)+'-01',d.slice(0,7)+'-31'];if(per=='année')return[d.slice(0,4)+'-01-01',d.slice(0,4)+'-12-31'];if(per=='plage')return[d,d2];
+ if(per=='semaine'){const x=new Date(d+'T00:00Z');x.setUTCDate(x.getUTCDate()-(x.getUTCDay()+6)%7);const s=x.toISOString().slice(0,10);x.setUTCDate(x.getUTCDate()+6);return[s,x.toISOString().slice(0,10)]}return['0000','9999']}
+const min=(a,b)=>{if(!a||!b)return null;const m=t=>+t.slice(0,2)*60+ +t.slice(3);return(m(b)-m(a)+1440)%1440};
+const avg=l=>{l=l.filter(x=>x!==null);return l.length?Math.round(l.reduce((s,x)=>s+x,0)/l.length)+' min':'—'};
+const tbl=r=>'<table>'+r.map(l=>'<tr>'+l.map(c=>`<td>${esc(c)}</td>`).join('')+'</tr>').join('')+'</table>';
+const group=(t,f)=>{const o={};res.forEach(a=>{const k=f(a)||'Non renseigné';o[k]=(o[k]||0)+1});const l=Object.entries(o).sort(t=='Par mois'?(a,b)=>a[0].localeCompare(b[0]):(a,b)=>b[1]-a[1]),m=Math.max(1,...l.map(x=>x[1]));return `<h3>${t}</h3>`+l.map(([k,n])=>`<div>${esc(k)} : ${n}<div style="height:12px;margin:2px 0 8px;background:#ff7a00;width:${n/m*100}%;-webkit-print-color-adjust:exact"></div></div>`).join('')};
+function run(b){['dep','per','d','d2'].forEach(k=>F[k]=$(k).value);const[s,e]=range();
+ res=sort(db.acts.filter(a=>a.type==tab&&(!F.dep||a.dep==F.dep)&&a.date>=s&&a.date<=e));
+ if(!b)return $('r').innerHTML=`<p>${res.length} résultat(s)</p>`+res.map(item).join('');
+ const sum=k=>res.reduce((n,a)=>n+(a[k]||0),0);
+ let h=tbl([['Total des activités',res.length],['Durée moyenne (départ-retour)',avg(res.map(a=>min(a.hd,a.hr)))]].concat(tab=='int'?[['Victimes',sum('h')+sum('f')+sum('e')],['Hommes',sum('h')],['Femmes',sum('f')],['Enfants',sum('e')],['Décès',sum('dc')],['Interventions importantes',res.filter(a=>a.imp=='Oui').length],['Délai moyen alerte-départ',avg(res.map(a=>min(a.ha,a.hd)))]]:[]))
+ +group('Par motif',a=>a.motif)+group('Par département',a=>a.dep)+group('Par mois',a=>a.date.slice(0,7));
+ const head=`<h1>Bilan : ${T[tab]}</h1><p>Période : ${F.per=='tout'?'toutes les dates':fr(s.replace(/-31$/,'-'+new Date(+s.slice(0,4),+s.slice(5,7),0).getDate()))+(F.per=='mois'?' (mois entier)':' au '+fr(e))} · Département : ${esc(F.dep||'tous')}</p>`;
+ $('p').innerHTML=head+h+'<h3>Liste</h3>'+tbl([['Date','Départ','Motif','Lieu']].concat(res.map(a=>[fr(a.date),a.hd,a.motif,a.lieu])));
+ $('r').innerHTML=h+btn('Exporter en PDF','A.pdf()')+btn('Exporter pour Excel (CSV)','csv()')}
+function csv(){const q=v=>{v=String(v??'');if(/^[=+\-@]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'};
+ A.save(`bilan-${tab}-${today()}.csv`,'text/csv','\ufeff'+[Object.values(K),...res.map(a=>Object.keys(K).map(k=>a[k]))].map(l=>l.map(q).join(';')).join('\r\n'))}
+function backup(){A.save(`sauvegarde-${today()}.json`,'application/json',JSON.stringify(db))}
+function restore(el){const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(![d.acts,d.motifs,d.deps].every(Array.isArray)||!d.acts.every(a=>/^\d+$/.test(a.id)&&T[a.type]&&/^\d{4}-\d\d-\d\d$/.test(a.date)))throw 0;
+ if(confirm('Remplacer toutes les données actuelles par cette sauvegarde ?')){db=d;store();go('acc')}}catch(e){alert('Ce fichier n’est pas une sauvegarde valide.')}};r.readAsText(el.files[0])}
+let ph=[],idb,locked=false;
+const rq=indexedDB.open('photos',1);rq.onupgradeneeded=()=>rq.result.createObjectStore('p');
+const ready=new Promise(ok=>rq.onsuccess=()=>{idb=rq.result;ok()});
+const st=m=>idb.transaction('p',m).objectStore('p'),wait=r=>new Promise((ok,ko)=>{r.onsuccess=()=>ok(r.result);r.onerror=ko});
+const getP=async id=>{await ready;return await wait(st('readonly').get(id))||[]};
+const putP=async(id,v)=>{await ready;try{await wait(st('readwrite').put(v,id))}catch(e){alert('Photos non enregistrées')}};
+const okImg=s=>typeof s=='string'&&/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(s);
+const imgs=(l,x)=>l.map((s,i)=>`<img src="${s}" style="width:100%;margin-top:8px">`+(x?btn('Retirer cette photo',`ph.splice(${i},1);shot()`,'s'):'')).join('');
+const shot=()=>{if($('ph'))$('ph').innerHTML=imgs(ph,true)};
+function addP(el){const file=el.files[0];if(!file||!ph)return;if(ph.length>=3)return alert('3 photos au maximum');const u=URL.createObjectURL(file),im=new Image();
+ im.onload=()=>{const k=Math.min(1,1000/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);ph.push(c.toDataURL('image/jpeg',.7));URL.revokeObjectURL(u);shot()};
+ im.onerror=()=>alert('Image illisible');im.src=u;el.value=''}
+const form0=form;form=a=>{form0(a);const b=[...$('m').querySelectorAll('button')].find(x=>x.textContent=='Enregistrer');
+ b.insertAdjacentHTML('beforebegin',inp('engins','Engins engagés',a||{})+inp('equipage','Équipage (noms)',a||{})+'<label>Photos (3 au maximum)<input type="file" accept="image/*" onchange="addP(this)"></label><div id="ph"></div>');
+ if(a){ph=null;getP(a.id).then(l=>{ph=l;shot()});$('m').insertAdjacentHTML('beforeend',btn('Rapport PDF (fiche enregistrée)',`report('${a.id}')`,'s'))}else ph=[];if(!isAdmin())$('m').querySelectorAll('button').forEach(x=>{if(x.textContent=='Supprimer')x.remove()})};
+const K={date:'Date',ha:'Alerte',hd:'Départ',hr:'Retour',motif:'Motif',lieu:'Lieu',dep:'Département',req:'Requérant',faits:'Faits',h:'Hommes',f:'Femmes',e:'Enfants',dc:'Décès',forces:'Autres forces',imp:'Importante',det:'Détails',engins:'Engins',equipage:'Équipage',par:'Saisi par',modif:'Modifié par'};
+async function report(id){const a=db.acts.find(x=>x.id==id),l=await getP(id);
+ $('p').innerHTML=`<h1>Rapport : ${T[a.type]}</h1>`+tbl(Object.keys(K).filter(k=>a[k]!==undefined&&a[k]!=='').map(k=>[K[k],k=='date'?fr(a[k]):a[k]]))+imgs(l);setTimeout(()=>A.pdf(),400)}
+const del0=del;del=id=>{if(!isAdmin())return;del0(id);if(!db.acts.some(a=>a.id==id))putP(id,[])};
+function lists(){show('<h1>Motifs et départements</h1>'+[['motifs','Motifs','motif'],['deps','Départements','dep']].map(([key,t,fd])=>`<h3>${t}</h3>`+db[key].map((v,i)=>`<div class="i">${esc(v)}${btn('Renommer',`ren('${key}','${fd}',${i})`,'s')}${btn('Supprimer',`rem('${key}',${i})`,'s')}</div>`).join('')+btn('Ajouter',`add('${key}')`)).join(''))}
+function add(key){const v=(prompt('Nouvelle valeur')||'').trim();if(v&&!db[key].includes(v)){db[key].push(v);store();lists()}}
+function ren(key,fd,i){const old=db[key][i],v=(prompt('Nouveau nom',old)||'').trim();if(!v||db[key].includes(v))return;db[key][i]=v;db.acts.forEach(a=>{if(a[fd]==old&&(fd=='dep'||a.type=='int'))a[fd]=v});store();lists()}
+function rem(key,i){if(confirm('Retirer de la liste ? Les fiches existantes sont conservées.')){db[key].splice(i,1);store();lists()}}
+let me=null;
+const isAdmin=()=>me&&me.role=='admin';
+const field=(id,l,t='text')=>`<label>${l}<input id="${id}" type="${t}" autocomplete="off" autocapitalize="none"></label>`;
+function screen(title,html){locked=true;me=null;$('n').innerHTML='';$('p').innerHTML='';show(`<h1>${title}</h1>`+html,0)}
+function login(){screen('Connexion',field('nu','Identifiant')+field('np','Mot de passe','password')+btn('Se connecter','enter()'))}
+function first(){screen('Créer le compte administrateur',field('nu','Identifiant')+field('np','Mot de passe (6 caractères au moins)','password')+field('np2','Confirmer le mot de passe','password')+btn('Créer le compte',"create('admin')"))}
+function make(u,p,role){const s=crypto.getRandomValues(new Uint32Array(4)).join('-');return{u,s,h:A.hash(p,s),role}}
+function create(role){const u=$('nu').value.trim(),p=$('np').value;db.users=db.users||[];
+ if(!u||p.length<6)return alert('Identifiant obligatoire et mot de passe de 6 caractères au moins.');if(p!==$('np2').value)return alert('Les mots de passe diffèrent.');
+ if(db.users.some(x=>x.u.toLowerCase()==u.toLowerCase()))return alert('Cet identifiant existe déjà.');
+ if(db.users.length&&!isAdmin())return;const n=make(u,p,role);db.users.push(n);delete db.pin;if(!store())return;if(me)return users();me=n;locked=false;go('acc')}
+function enter(){const u=db.users.find(x=>x.u.toLowerCase()==$('nu').value.trim().toLowerCase());if(u&&A.hash($('np').value,u.s)===u.h){me=u;locked=false;go('acc')}else alert('Identifiant ou mot de passe incorrect')}
+function users(){if(!isAdmin())return;show('<h1>Comptes</h1>'+db.users.map((x,i)=>`<div class="i"><b>${esc(x.u)}</b> · ${x.role=='admin'?'Administrateur':'Utilisateur'}${x===me?'':btn('Changer le mot de passe',`pass(${i})`,'s')+btn('Supprimer le compte',`drop(${i})`,'s')}</div>`).join('')
+ +'<h3>Nouvel utilisateur</h3>'+field('nu','Identifiant')+field('np','Mot de passe','password')+field('np2','Confirmer','password')+btn('Ajouter le compte',"create('user')"))}
+function drop(i){if(isAdmin()&&db.users[i]!==me&&confirm('Supprimer ce compte ?')){db.users.splice(i,1);store();users()}}
+function pass(i){const x=i<0?me:db.users[i];if(!x||(x!==me&&!isAdmin()))return;show(`<h1>Mot de passe : ${esc(x.u)}</h1>`+field('np','Nouveau mot de passe','password')+field('np2','Confirmer','password')+btn('Enregistrer',`setPass(${db.users.indexOf(x)})`))}
+function setPass(i){const x=db.users[i],p=$('np').value;if(x!==me&&!isAdmin())return;if(p.length<6||p!==$('np2').value)return alert('6 caractères au moins, saisis deux fois à l’identique.');Object.assign(x,make(x.u,p,x.role));store();alert('Mot de passe modifié');go('acc')}
+const back0=back;back=()=>locked?false:back0();
+const go0=go;go=t=>{go0(t);if(t!='acc')return;
+ if(db.acts.length&&Date.now()-(db.last||0)>6048e5)$('m').querySelector('h1').insertAdjacentHTML('afterend','<div class="i">Aucune sauvegarde depuis plus de 7 jours.'+btn('Sauvegarder maintenant','backup()')+'</div>');
+ $('m').insertAdjacentHTML('beforeend','<h3>Réglages</h3>'+(isAdmin()?btn('Motifs et départements','lists()','s')+btn('Comptes utilisateurs','users()','s'):'')+btn('Mon mot de passe','pass(-1)','s')+btn('Se déconnecter ('+esc(me.u)+')','login()','s'));if(!isAdmin())$('m').querySelector('input[type=file]').parentNode.remove()};
+function saved(m){if(m=='application/json'){db.last=Date.now();store();if(!locked&&tab=='acc')go('acc')}}
+backup=async()=>{const photos={};for(const a of db.acts){const l=await getP(a.id);if(l.length)photos[a.id]=l}const{pin,last,users,...d}=db;A.save(`sauvegarde-${today()}.json`,'application/json',JSON.stringify({...d,photos}))};
+restore=el=>{if(!isAdmin())return;const r=new FileReader();r.onload=async()=>{try{const{photos={},pin,last,users,...d}=JSON.parse(r.result);
+ if(![d.acts,d.motifs,d.deps].every(Array.isArray)||!d.acts.every(a=>/^\d+$/.test(a.id)&&T[a.type]&&/^\d{4}-\d\d-\d\d$/.test(a.date)))throw 0;
+ if(!confirm('Remplacer toutes les données actuelles par cette sauvegarde ?'))return;db={...d,users:db.users,last:Date.now()};if(!store())return;await ready;await wait(st('readwrite').clear());
+ for(const a of d.acts){const l=(photos[a.id]||[]).filter(okImg);if(l.length)await putP(a.id,l)}go('acc')}catch(e){alert('Ce fichier n’est pas une sauvegarde valide.')}};r.readAsText(el.files[0])};
+db.users&&db.users.length?login():first();
+</script></body></html>
