@@ -27,7 +27,7 @@ const sort=l=>l.sort((a,b)=>(b.date+b.hd).localeCompare(a.date+a.hd));
 function go(t){tab=t;$('n').innerHTML=Object.keys(T).map(k=>btn(T[k],`go('${k}')`,k==t?'on':'')).join('');
  if(t=='acc'){const l=sort(db.acts.filter(a=>a.date==today()));
   return show(`<h1>Activités du ${fr(today())}</h1>${l.map(item).join('')||'<p>Aucune activité aujourd’hui.</p>'}<h3>Données</h3>${btn('Sauvegarder','backup()','s')}<label>Restaurer une sauvegarde<input type="file" onchange="restore(this)"></label>`,0)}
- show(`<h1>${T[t]}</h1>`+btn('Ajouter','form()')+btn('Modifier','list()','s')+btn('Recherche','search(0)','s')+btn('Bilan','search(1)','s'),0)}
+ show(`<h1>${T[t]}</h1>`+btn('Ajouter','window.form()')+btn('Modifier','list()','s')+btn('Recherche','search(0)','s')+btn('Bilan','search(1)','s'),0)}
 function list(){show('<h1>Choisir l’activité à modifier</h1>'+(sort(db.acts.filter(a=>a.type==tab)).map(item).join('')||'<p>Aucune activité enregistrée.</p>'))}
 function openA(id){const a=db.acts.find(x=>x.id==id);tab=a.type;form(a)}
 function inp(k,l,a,type='text',x=''){return `<label>${l}<input id="${k}" type="${type}" value="${esc(a[k])}" ${x}></label>`}
