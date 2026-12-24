@@ -1,0 +1,26 @@
+name: APK
+on: [push, workflow_dispatch]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.7' }
+      - name: Clé de signature (créée une seule fois)
+        run: |
+          if [ ! -f app/debug.keystore ]; then
+            keytool -genkeypair -keystore app/debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Pompiers"
+            git config user.name github-actions
+            git config user.email github-actions@github.com
+            git add -f app/debug.keystore
+            git commit -m "Ajout de la clé de signature"
+            git push
+          fi
+      - run: gradle assembleDebug
+      - uses: actions/upload-artifact@v4
+        with: { name: ActivitesSP-apk, path: app/build/outputs/apk/debug/app-debug.apk }
