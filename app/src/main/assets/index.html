@@ -122,5 +122,37 @@ restore=el=>{if(!isAdmin())return;const r=new FileReader();r.onload=async()=>{tr
  if(![d.acts,d.motifs,d.deps].every(Array.isArray)||!d.acts.every(a=>/^\d+$/.test(a.id)&&T[a.type]&&/^\d{4}-\d\d-\d\d$/.test(a.date)))throw 0;
  if(!confirm('Remplacer toutes les données actuelles par cette sauvegarde ?'))return;db={...d,users:db.users,last:Date.now()};if(!store())return;await ready;await wait(st('readwrite').clear());
  for(const a of d.acts){const l=(photos[a.id]||[]).filter(okImg);if(l.length)await putP(a.id,l)}go('acc')}catch(e){alert('Ce fichier n’est pas une sauvegarde valide.')}};r.readAsText(el.files[0])};
+document.head.insertAdjacentHTML('beforeend','<style>h1{font-size:28px;border:0}button{min-height:48px;border-radius:12px}.i,.tile{background:#14305a;border-radius:14px;padding:14px}.i{border-left:5px solid #ff7a00}.g{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:6px 0}.tile b{display:block;font-size:32px}.c{width:auto;margin:3px;background:#14305a;color:#fff}.c.on{background:#ff7a00;color:#0b1f3a}.v{display:flex;gap:8px;align-items:center}.v button{width:56px}nav{display:grid;grid-template-columns:1fr 1.1fr 1.35fr 1.1fr 1fr}nav button{font-size:11px;min-width:0;padding:16px 0}</style>');
+const hm=()=>new Date().toTimeString().slice(0,5),tile=(n,l)=>`<div class="tile"><b>${n}</b>${l}</div>`,two=(a,b)=>`<div class="g">${a}${b}</div>`;
+const etat=a=>a.hr?'Terminée':a.date>today()||(a.date==today()&&a.type!='int'&&a.hd>hm())?'Prévue':a.date<today()&&a.type!='int'?'Terminée':'En cours';
+item=a=>`<div class="i" onclick="openA('${a.id}')"><b>${esc(a.motif)}</b><div>${esc(a.lieu)} · ${fr(a.date)} ${esc(a.ha||a.hd)}</div><div style="color:#ff7a00">${esc(T[a.type])} · ${etat(a)}</div></div>`;
+const fill=()=>{db.engins=db.engins||['Ambulance','Fourgon'];db.agents=db.agents||[]};
+const newA=()=>window.form(),alerte=()=>{go('int');window.form();$('ha').value=hm()};
+go=t=>{fill();tab=t;$('n').innerHTML=Object.keys(T).map(k=>btn(T[k],`go('${k}')`,k==t?'on':'')).join('');
+ if(t!='acc')return show(`<h1>${T[t]}</h1>`+btn('+ Ajouter','newA()')+two(btn('Recherche','search(0)','s'),btn('Bilan','search(1)','s'))+'<p>Touchez une fiche pour la modifier</p>'+(sort(db.acts.filter(a=>a.type==t)).map(item).join('')||'<p>Aucune fiche.</p>'),0);
+ const day=sort(db.acts.filter(a=>a.date==today())),m=today().slice(0,7),d=new Date(m+'-01T00:00Z');d.setUTCMonth(d.getUTCMonth()-1);
+ const n=p=>db.acts.filter(a=>a.type=='int'&&a.date.startsWith(p)).length,cur=n(m),old=n(d.toISOString().slice(0,7)),pc=old?Math.round((cur-old)*100/old):null;
+ show(`<h1>Tableau de bord</h1><p>${fr(today())} · ${esc(me.u)} (${isAdmin()?'Administrateur':'Utilisateur'})</p>`
+ +(db.acts.length&&Date.now()-(db.last||0)>6048e5?'<div class="i">Aucune sauvegarde depuis plus de 7 jours.'+btn('Sauvegarder maintenant','backup()')+'</div>':'')
+ +two(tile(n(today()),'interventions du jour'),tile(db.acts.filter(a=>a.type=='int'&&!a.hr).length,'en cours'))+two(tile(cur,'interventions ce mois'),tile(pc===null?'—':(pc>0?'+':'')+pc+' %','sur le mois dernier'))
+ +two(btn('Déclencher une alerte','alerte()'),btn('Réglages','reglages()','s'))+'<h3>Activités du jour</h3>'+(day.map(item).join('')||'<p>Aucune activité aujourd’hui.</p>'),0)};
+function reglages(){show('<h1>Réglages</h1>'+(isAdmin()?btn('Listes (motifs, départements, engins, agents)','lists()','s')+btn('Comptes utilisateurs','users()','s'):'')+btn('Mon mot de passe','pass(-1)','s')+btn('Sauvegarder','backup()','s')+(isAdmin()?'<label>Restaurer une sauvegarde<input type="file" onchange="restore(this)"></label>':'')+btn('Se déconnecter','login()'))}
+lists=()=>{fill();show('<h1>Listes</h1>'+[['motifs','Motifs','motif'],['deps','Départements','dep'],['engins','Engins'],['agents','Agents']].map(([key,t,fd])=>`<h3>${t}</h3>`+db[key].map((v,i)=>`<div class="i v"><span style="flex:1">${esc(v)}</span>${fd?btn('✎',`ren('${key}','${fd}',${i})`,'s'):''}${btn('✕',`rem('${key}',${i})`,'s')}</div>`).join('')+btn('+ Ajouter',`add('${key}')`,'s')).join(''))};
+function pick(b){b.classList.toggle('on');const box=b.parentNode;box.querySelector('input').value=[...box.querySelectorAll('.on')].map(x=>x.textContent).join(', ')}
+function stepv(id,d){$(id).value=Math.max(0,(+$(id).value||0)+d);tot()}
+function retour(id){$('hr').value=hm();saveA(id)}
+const form9=form;form=a=>{fill();form9(a);
+ [['engins','Engins engagés'],['equipage','Équipage']].forEach(([id,l])=>{const cur=String((a||{})[id]||'').split(', ').filter(Boolean),all=[...new Set([...db[id=='engins'?'engins':'agents'],...cur])];
+  $(id).parentNode.outerHTML=`<h3>${l}</h3><div>${all.map(v=>`<button class="c ${cur.includes(v)?'on':''}" onclick="pick(this)">${esc(v)}</button>`).join('')||'Ajoutez la liste dans Réglages.'}<input type="hidden" id="${id}" value="${esc(cur.join(', '))}"></div>`});
+ ['ha','hd','hr'].forEach(k=>$(k)&&$(k).parentNode.insertAdjacentHTML('afterend',btn('Maintenant',`document.getElementById('${k}').value=hm()`,'s')));
+ ['h','f','e','dc'].forEach(k=>{const el=$(k);if(!el)return;const w=document.createElement('div');w.className='v';el.before(w);w.append(el);el.insertAdjacentHTML('beforebegin',btn('−',`stepv('${k}',-1)`,'s'));el.insertAdjacentHTML('afterend',btn('+',`stepv('${k}',1)`,'s'))});
+ if(a&&a.type=='int'&&!a.hr)$('m').querySelector('h1').insertAdjacentHTML('afterend',btn('Enregistrer le retour',`retour('${a.id}')`))};
+const search9=search;search=b=>{search9(b);const s=$('per');s.parentNode.style.display='none';
+ s.parentNode.insertAdjacentHTML('afterend','<div>'+[...s.options].map(o=>`<button class="c ${o.value==F.per?'on':''}" onclick="per9(this,${b})">${o.value}</button>`).join('')+'</div>')};
+function per9(el,b){$('per').value=el.textContent;el.parentNode.querySelectorAll('.c').forEach(x=>x.classList.toggle('on',x==el));run(b)}
+const run9=run;run=b=>{run9(b);if(!b)return;const sum=k=>res.reduce((n,a)=>n+(a[k]||0),0);
+ let h=two(tile(res.length,'activités'),tile(avg(res.map(a=>min(a.hd,a.hr))),'durée moyenne'));
+ if(tab=='int')h+=two(tile(sum('h')+sum('f')+sum('e'),'victimes'),tile(sum('dc'),'décès'))+two(tile(avg(res.map(a=>min(a.ha,a.hd))),'délai de départ'),tile(res.filter(a=>a.imp=='Oui').length,'importantes'));
+ $('r').insertAdjacentHTML('afterbegin',h)};
 db.users&&db.users.length?login():first();
 </script></body></html>
